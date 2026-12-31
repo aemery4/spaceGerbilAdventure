@@ -177,7 +177,7 @@ function buildP2Data(TILE, COLS, ROWS) {
       x:28*TILE+20, y:13*TILE+20,
       dialog:'Child of the stars... I have watched this jungle for many cycles. Take my wisdom.',
       shop:[
-        {id:'map_reveal',  name:'Reveal Map',     emoji:'🗺️', desc:'Reveals the hidden jungle map',cost:{crystal:2},  effect:'map_reveal'},
+        {id:'map_reveal',  name:'Reveal Map',     emoji:'🗺️', desc:'A map to keep: temple, totems and more',cost:{crystal:2},  effect:'map_reveal'},
         {id:'elder_boots', name:'Speed Blessing',  emoji:'👟', desc:'Grants Rocket Boots (permanent speed)',cost:{banana:3,plant:3},effect:'elder_boots'},
         {id:'lore_scroll', name:'Lore Scroll',    emoji:'📜', desc:'Reveals the Jungle King location',cost:{banana:1}, effect:'lore_scroll'},
         {id:'wizard_skin_buy', name:"Wizard Skin", emoji:'🧙', desc:'Unlocks the Wizard skin (check Skin menu)',cost:{banana:5,crystal:4,plant:3}, effect:'wizard_skin_buy'},

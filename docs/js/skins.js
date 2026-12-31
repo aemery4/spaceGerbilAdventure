@@ -325,7 +325,7 @@ function showSkinUnlockToast(skinId) {
   const skin = getSkin(skinId);
   if(!skin) return;
   const t = document.createElement('div');
-  t.style.cssText='position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(80,0,140,0.95);border:1px solid rgba(200,100,255,0.7);color:#d8a0ff;padding:12px 24px;border-radius:10px;font-family:Orbitron,monospace;font-size:13px;z-index:999;text-align:center;box-shadow:0 0 30px rgba(160,60,255,0.4);animation:fadeInUp 0.4s ease;';
+  t.style.cssText='position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#2a1a66f2;color:#e2d6ff;padding:12px 24px;border:1px solid #8f6fff;border-radius:14px;font:700 15px/1.4 "Exo 2",system-ui,sans-serif;z-index:999;text-align:center;box-shadow:0 10px 30px #0007;animation:fadeInUp 0.4s ease;';
   t.innerHTML = `🎭 NEW SKIN UNLOCKED!<br><span style="font-size:22px">${skin.emoji}</span> <b>${skin.name}</b>`;
   document.body.appendChild(t);
   setTimeout(()=>t.remove(),3500);

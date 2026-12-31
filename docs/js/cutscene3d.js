@@ -190,24 +190,8 @@ function makeTreeCone(h) {
   return g;
 }
 
-// Compact standalone astronaut (the player) for the intro.
-function makeCsAstronaut() {
-  const g = new THREE.Group();
-  const suit = mat(0xeef2f7, { roughness: 0.7 });
-  const grey = mat(0x9aa4b2, { roughness: 0.6, metalness: 0.2 });
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.66, 14), suit); torso.position.y = 0.7; torso.castShadow = true;
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.29, 16, 14), suit); helmet.position.y = 1.2; helmet.castShadow = true;
-  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 12, Math.PI * 0.25, Math.PI * 0.5, Math.PI * 0.32, Math.PI * 0.36), new THREE.MeshStandardMaterial({ color: 0x9fe0ff, emissive: 0x2a6fa0, emissiveIntensity: 0.5, metalness: 0.4, roughness: 0.2 }));
-  visor.position.set(0, 1.2, 0.08);
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.22), grey); pack.position.set(0, 0.74, -0.3);
-  const armGeo = new THREE.CylinderGeometry(0.085, 0.08, 0.5, 8); armGeo.translate(0, -0.25, 0);
-  const arms = [-1, 1].map(s => { const a = new THREE.Mesh(armGeo, suit); a.position.set(s * 0.33, 0.94, 0); a.rotation.z = s * 0.12; g.add(a); return a; });
-  const legGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.46, 8); legGeo.translate(0, -0.23, 0);
-  const legs = [-1, 1].map(s => { const l = new THREE.Mesh(legGeo, suit); l.position.set(s * 0.14, 0.48, 0); g.add(l); return l; });
-  g.add(torso, helmet, visor, pack);
-  g.userData = { arms: arms, legs: legs };
-  return g;
-}
+// The astronaut in the cutscenes is the same one you play as.
+function makeCsAstronaut() { return makeAstronaut(save.skin); }
 
 // ── Directors ───────────────────────────────────────────────────
 
@@ -233,7 +217,7 @@ const dirIntro = {
     if (t < 2.6) { ger.position.x = -3.6 + (t / 2.6) * 4.6; ger.position.y = -0.4 + Math.abs(Math.sin(t * 10)) * 0.18; }
     else { const p = Math.min(1, (t - 2.6) / 0.7); ger.position.set(1.0 + p * 0.4, -0.2 + p * 0.9, 1.4 - p * 1.4); ger.scale.setScalar(0.6 * (1 - p)); }
     const astro = scene.userData.astro;
-    astro.userData.arms[1].rotation.x = Math.sin(t * 3) * 0.2 - 0.2;
+    astro.userData.pose(dt, 0);
     cam.position.x = Math.sin(t * 0.25) * 0.6;
   }
 };
@@ -351,9 +335,7 @@ const dirArea51 = {
     const h = scene.userData.hero;
     // stride forward toward the fence and slip past it
     h.position.z = 2.2 - Math.min(4.2, t * 0.85);
-    h.rotation.z = Math.sin(t * 6) * 0.03; // slight sway
-    h.userData.legs.forEach((l, i) => l.rotation.x = Math.sin(t * 7 + i * Math.PI) * 0.5);
-    h.userData.arms.forEach((a, i) => a.rotation.x = Math.sin(t * 7 + i * Math.PI) * 0.35);
+    h.userData.pose(dt, t * 0.85 < 4.2 ? 0.85 : 0);
     setCaption(t < 2.5 ? 'Nevada desert — 0300 hours.' : t < 4.2 ? 'A lone astronaut slips past the fence…' : 'Grab the ⚡ fuel and reach the saucer — don\'t get caught!', '#bfe0ff');
     cam.position.x = Math.sin(t * 0.2) * 0.7;
   }

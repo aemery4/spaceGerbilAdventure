@@ -1,0 +1,102 @@
+/* ════════════════════════════════════════
+   css/space.css — full-window layout and polished space menus
+   Loaded after the styles in index.html, so rules here win.
+   ════════════════════════════════════════ */
+:root { color-scheme:dark; --ink:#eef3ff; --soft:#a9b8e0; --card:#0a0f24f2; --glass:#0a0f24cc; --panel:#151d42; --btn:#1f2a5c; --btn2:#2d3c80; --line:#3a4a94; --accent:#7fb0ff; --dark:#050918; --main:#4f6fff; --main2:#6d89ff; }
+
+html, body { height:100%; }
+body { background:#05060c; color:var(--ink); font:500 16px/1.4 "Exo 2",system-ui,sans-serif; overflow:hidden; user-select:none; -webkit-user-select:none; }
+button { font-family:inherit; }
+button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+
+/* ── The world fills the whole window ── */
+#view3d, body.touch #view3d { position:fixed; inset:0; width:auto; height:auto; max-width:none; border:0; background:#05060c; }
+#ctrl { position:fixed; left:50%; bottom:12px; transform:translateX(-50%); z-index:3; padding:7px 14px; background:var(--glass); border-radius:12px; color:var(--soft); font-size:13px; white-space:nowrap; pointer-events:none; }
+@media (max-width:760px) { #ctrl { display:none !important; } }
+
+/* ── Bars along the top ── */
+#topbar { position:fixed; top:12px; left:12px; right:12px; z-index:45; display:flex; flex-direction:column; align-items:stretch; gap:8px; pointer-events:none; }
+#hud, body.touch #hud { width:100%; max-width:none; padding:0; background:none; border:0; font-size:15px; gap:8px; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; }
+#stats { display:flex; flex-wrap:wrap; gap:2px 14px; padding:9px 14px; background:var(--glass); border-radius:12px; font-weight:700; }
+#hud span { color:var(--ink); }
+#hudBtns { display:flex; flex-wrap:wrap; gap:8px; pointer-events:auto; }
+#invBar, body.touch #invBar { width:fit-content; max-width:100%; padding:6px 8px 6px 14px; background:var(--glass); border:0; border-radius:12px; color:var(--soft); font-size:14px; pointer-events:auto; }
+#weaponHud { color:var(--accent); font-weight:700; margin-left:6px; }
+.hbtn, #craftBtn { min-height:40px; margin-left:4px; padding:0 13px; background:var(--btn); border:0; border-radius:10px; color:var(--ink); font-size:14px; font-weight:700; cursor:pointer; }
+#hudBtns .hbtn { margin-left:0; background:var(--glass); }
+.hbtn:hover, #craftBtn:hover, #hudBtns .hbtn:hover { background:var(--btn2); }
+#hudBtns .hbtn.on { background:var(--accent); color:var(--dark); }
+#bossBar { top:128px !important; }
+#bossName { font-size:15px !important; text-shadow:0 2px 6px #000 !important; }
+#saveIndicator { top:64px !important; right:12px !important; background:var(--glass) !important; color:var(--accent) !important; border-radius:12px !important; padding:7px 13px !important; font:700 14px "Exo 2",system-ui,sans-serif !important; }
+#toast { background:var(--card) !important; border:0 !important; border-radius:14px !important; color:var(--ink) !important; font:500 15px/1.4 "Exo 2",system-ui,sans-serif !important; }
+#toastTitle { color:var(--accent) !important; }
+
+/* ── Main menu ── */
+#menu3d, body.touch #menu3d { position:fixed; inset:0; width:auto; height:auto; max-width:none; border:0; z-index:5; padding:18px; flex-direction:row; align-items:center; justify-content:center;
+  background:radial-gradient(ellipse 75% 46% at 50% 112%, #7fb6ff 0%, #2f62c8 22%, #142c72 44%, transparent 72%), radial-gradient(ellipse 60% 50% at 78% 18%, #40247a55, transparent 70%), radial-gradient(ellipse 55% 45% at 15% 35%, #12507a4d, transparent 70%), #04050d; }
+#menu3d::before { background-size:310px 290px; opacity:.9; }
+#menuCard { position:relative; z-index:1; width:min(880px,100%); max-height:100%; overflow:auto; display:grid; gap:18px; padding:14px; text-align:center; }
+#menuTitle, #skinMenuTitle, #petMenuTitle, #arcadeTitle, #trophyTitle, #shopMerchantName, #message h2, #craftPanel h2, #gearPanel h2, #mapPanel h2, #csTitle {
+  font-family:Orbitron,"Exo 2",sans-serif !important; font-weight:700 !important; letter-spacing:1px !important; color:var(--ink) !important; text-shadow:none; }
+#menuTitle { font-size:clamp(28px,6vw,54px); line-height:1.1; text-shadow:0 0 26px #6f8cff, 0 0 4px #bcd0ff; }
+#menuSub { margin:0; color:#c3d0ff; font-size:15px; letter-spacing:7px; }
+#planetGrid { grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; margin:0; }
+.pcard { background:#121a40d9; border:2px solid var(--line); border-radius:14px; padding:12px 8px; }
+.pcard:hover { box-shadow:none; border-color:var(--accent); }
+.pcard.cleared { background:#0e3026d9; border-color:#3fae7a; }
+.pcard.locked, .pcard.locked:hover { background:#0d1228; border-color:#232c54; opacity:.7; }
+.pname { color:var(--ink); font-size:14px; font-weight:700; }
+.pstatus { color:var(--accent); font-size:13px; font-weight:700; }
+.pcard.cleared .pstatus { color:#9df0c4; } .pcard.locked .pstatus { color:var(--soft); }
+.mbtns { justify-content:center; gap:10px; }
+.mbtn, .mbtn.home, .mbtn.skins, .mbtn.pets, .mbtn.free { min-height:48px; padding:0 18px; background:var(--btn); border:0; border-radius:12px; color:var(--ink); font-size:16px; font-weight:700; }
+.mbtn:hover, .mbtn.home:hover, .mbtn.skins:hover, .mbtn.free:hover { background:var(--btn2); }
+#mNew { background:var(--main); color:#fff; } #mNew:hover { background:var(--main2); }
+#menuCoins { height:auto; margin:0; color:var(--accent); font-size:15px; font-weight:700; } #menuCoins:empty { display:none; }
+
+/* ── Pop-up panels ── */
+#message, #craftPanel, #gearPanel, #skinMenu, #petMenu, #villageShop, #arcadePanel, #trophyPanel, #mapPanel {
+  background:var(--card) !important; border:1px solid var(--line) !important; border-radius:16px !important; box-shadow:0 0 44px #4f6fff33, 0 18px 50px #000a !important; }
+#message { bottom:58px; padding:22px 26px; width:min(500px,94vw); max-width:none; }
+#message h2 { font-size:24px; } #message p { color:var(--ink); font-size:16px; line-height:1.45; }
+#craftPanel h2, #gearPanel h2, #shopMerchantName, #arcadeTitle, #trophyTitle, #skinMenuTitle, #petMenuTitle { font-size:24px !important; }
+#gearPanel { max-width:min(520px,94vw) !important; }
+#gearPanel h3, #gearPanel h3 span { color:var(--accent) !important; font-size:14px !important; }
+#skinMenuSub, #petMenuSub, #shopMerchantDialog, #trophySub { color:var(--soft); font-size:14px; }
+#petMenuCoins, #arcadeCoins { color:var(--accent); font-size:15px; font-weight:700; }
+.ci, .skin-card, .pet-card, .shop-item, .arcade-card, .trophy-case { background:var(--panel); border:2px solid var(--line); border-radius:14px; box-shadow:none; }
+.ci:hover:not(.cd):not(.co), .skin-card:hover, .pet-card:hover, .arcade-card:hover, .shop-item:hover:not(.shop-disabled):not(.shop-owned) { background:var(--btn); border-color:var(--accent); box-shadow:none; }
+.co, .shop-item.shop-owned { background:#123a2c; border-color:#3fae7a; }
+.skin-card.skin-active, .pet-card.pet-active { background:var(--btn2); border-color:var(--accent); }
+.cn, .skin-name, .pet-name, .shop-item-name, .ac-name, .tc-name { color:var(--ink); font-size:14px; letter-spacing:0; }
+.cdesc, .skin-how, .pet-how, .shop-item-desc, .ac-desc, .tc-desc { color:var(--soft); font-size:12px; line-height:1.35; }
+.cc, .shop-cost, .skin-cost, .pet-cost { font-size:12px; color:var(--soft); }
+.cc .h, .shop-cost .has, .skin-cost .has, .pet-cost .has { color:#a5e0ad; } .cc .l, .shop-cost .lacks, .skin-cost .lacks, .pet-cost .lacks { color:#ffa48c; }
+.skin-badge, .pet-badge { font-size:10px; }
+.ag-title { color:var(--accent); font-size:18px; } .ag-msg { color:var(--ink); font-size:15px; } .ag-sub { color:var(--soft); font-size:14px; }
+#message button, .cclose, #gearClose, #skinCloseBtn, #petCloseBtn, #shopCloseBtn, #trophyCloseBtn, #arcadeBackBtn, #arcadeCloseBtn, #csSkip, .ag-btn {
+  min-height:46px; padding:0 22px; background:var(--btn) !important; border:0 !important; border-radius:12px; color:var(--ink); font-size:16px; font-weight:700; }
+#message button:hover, .cclose:hover, #gearClose:hover, #skinCloseBtn:hover, #petCloseBtn:hover, #shopCloseBtn:hover, #trophyCloseBtn:hover, #arcadeBackBtn:hover, #arcadeCloseBtn:hover, #csSkip:hover, .ag-btn:hover:not(:disabled) { background:var(--btn2) !important; }
+#message #mbtn { background:var(--main) !important; color:#fff; } #message #mbtn:hover { background:var(--main2) !important; }
+
+/* ── The Elder's map ── */
+#mapPanel { display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:66; padding:14px 18px; width:min(94vw, calc((100vh - 190px) * 1.06 + 36px)); width:min(94vw, calc((100dvh - 190px) * 1.06 + 36px)); text-align:center; }
+#mapPanel h2 { font-size:24px; margin-bottom:8px; }
+#mapCanvas { display:block; width:100%; border-radius:6px; }
+#mapHint { margin:9px 0; color:var(--ink); font-size:15px; }
+
+/* ── Cutscene words ── */
+#csTitle { font-size:clamp(24px,4vw,38px); text-shadow:0 2px 10px #000; }
+#csLines, #csCaption { font-family:"Exo 2",system-ui,sans-serif; }
+
+/* ── Touch screens ── */
+body.touch #topbar { top:calc(env(safe-area-inset-top, 0px) + 8px); left:8px; right:8px; gap:6px; }
+body.touch #hud { font-size:13px; gap:6px; } body.touch #stats { gap:1px 10px; padding:7px 10px; }
+body.touch #invBar { font-size:11px; padding:4px 5px 4px 9px; }
+body.touch .hbtn, body.touch #craftBtn { min-height:40px; margin-left:1px; padding:0 8px; font-size:12px; }
+body.touch #bossBar { top:168px !important; }
+#joyBase { background:#0a0f2499; border-color:#7fb0ff77; } #joyKnob { background:#dce7ffcc; border:0; }
+#touchAct { background:#d9502ecc; border:2px solid #ff9a6a; } #touchAct.pressed { background:#f3703f; }
+@media (max-width:600px) { #menu3d, body.touch #menu3d { padding:12px; } #menuCard { position:relative; z-index:1; width:min(880px,100%); max-height:100%; overflow:auto; display:grid; gap:18px; padding:14px; text-align:center; } #planetGrid { grid-template-columns:1fr 1fr; } .pemoji { font-size:32px; } .key { display:none; } #skinGrid, #petGrid { grid-template-columns:1fr 1fr; } }
+#gearWeaponGrid > div[style], #gearArmorGrid > div[style] { color:var(--soft) !important; font-size:13px !important; }
