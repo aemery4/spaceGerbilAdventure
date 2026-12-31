@@ -309,7 +309,7 @@ function makeInteriorExhibit(trophy, earned, tier) {
     if (fig) {
       const metal = tierMetal(tier);
       fig.traverse(o => { if (o.isMesh) { o.material = metal; o.castShadow = true; } });
-      fig.scale.setScalar(0.62); fig.position.y = 0.82; g.add(fig);
+      fig.scale.setScalar(0.62); fig.position.y = 0.82 + (fig.userData.stand || 0) * 0.62; g.add(fig);
       g.userData.spin = fig;
     }
   } else {

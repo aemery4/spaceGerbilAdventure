@@ -323,7 +323,7 @@ function makeTrophyStatue(planet) {
   } catch (e) { fig = null; }
   if (fig) {
     fig.traverse(o => { if (o.isMesh) { o.material = metal; o.castShadow = true; } });
-    fig.scale.setScalar(0.42); fig.position.y = 0.5; g.add(fig);
+    fig.scale.setScalar(0.42); fig.position.y = 0.5 + (fig.userData.stand || 0) * 0.42; g.add(fig);
   }
   return g;
 }
@@ -369,7 +369,7 @@ function updateBuildButton() {
   const onHome = !!(E.cfg && E.cfg.home);
   btn.style.display = onHome ? '' : 'none';
   btn.textContent = homeBuildMode ? '🔨 Building… [B]' : '🔨 Build [B]';
-  btn.style.background = homeBuildMode ? 'rgba(200,120,20,0.9)' : '#181830';
+  btn.classList.toggle('on', !!homeBuildMode);
 }
 
 let homeMoveTarget = null; // a building currently being relocated

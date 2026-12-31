@@ -91,6 +91,7 @@ function stopEngine() {
   if (E.scene) {
     E.scene.traverse(o => {
       if (o.geometry) o.geometry.dispose();
+      if (o.isInstancedMesh && o.dispose) o.dispose();
       if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); }
     });
   }
@@ -321,6 +322,7 @@ function buildWorld(n, cfg) {
   const S = Math.max(E.cols, E.rows);
   Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 80 });
   scene.add(sun);
+  if (typeof applyReal === 'function') applyReal(scene, cfg, amb, sun);
 
   // Ground
   const groundGeo = new THREE.PlaneGeometry(E.cols, E.rows);
@@ -356,8 +358,9 @@ function buildWorld(n, cfg) {
   if (cfg.home && typeof buildHomeStructures === 'function') buildHomeStructures(scene);
   if (data.SEAHORSES && typeof buildSeahorses === 'function') buildSeahorses(data, cfg, scene);
   if (typeof updateBuildButton === 'function') updateBuildButton();
+  if (typeof finishReal === 'function') finishReal(scene, cfg);
 
-  updateHUD();
+  updateHUD(); updateMapButton();
 }
 
 // Instanced-ish tile meshes (merged by reusing shared geometry/materials)
@@ -379,7 +382,7 @@ function buildTiles(map, cfg, scene) {
     const wallH = cfg.wall.h;
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, wallH, 1),
       new THREE.MeshStandardMaterial({ color: cfg.wall.color, roughness: 0.9 }), wallPts.length);
-    im.castShadow = true; im.receiveShadow = true;
+    im.castShadow = true; im.receiveShadow = true; im.userData.kind = 'wall';
     wallPts.forEach(([x, z], i) => { _iv.set(x + 0.5, wallH / 2, z + 0.5); _iq.identity(); _is.set(1, 1, 1); _im.compose(_iv, _iq, _is); im.setMatrixAt(i, _im); });
     im.instanceMatrix.needsUpdate = true; scene.add(im);
   }
@@ -394,7 +397,7 @@ function buildDecoInstances(scene, spec, pts) {
     _ie.set(0, yaw || 0, 0); _iq.setFromEuler(_ie); _iv.set(px, py, pz); _is.set(sxz || 1, sy, sxz || 1);
     _im.compose(_iv, _iq, _is); im.setMatrixAt(i, _im);
   };
-  const mk = (geo, mat, count, shadow) => { const im = new THREE.InstancedMesh(geo, mat, count); im.castShadow = !!shadow; im.receiveShadow = false; return im; };
+  const mk = (geo, mat, count, shadow) => { const im = new THREE.InstancedMesh(geo, mat, count); im.castShadow = !!shadow; im.receiveShadow = false; im.userData.kind = kind; return im; };
 
   if (kind === 'tree') {
     const tI = mk(new THREE.CylinderGeometry(0.12, 0.16, h, 6), new THREE.MeshStandardMaterial({ color: 0x5a3a1e }), pts.length, false);
@@ -530,6 +533,7 @@ function makeResourceMesh(type) {
   const m = new THREE.Mesh(geo, material);
   m.castShadow = true;
   m.userData.isFuel = (type === 'fuel');
+  if (typeof realResource === 'function') realResource(m, type);
   return m;
 }
 
@@ -648,7 +652,7 @@ function makeEnemyMesh(kind, size, color, boss, species) {
   if (species === 'monkeys') return makeMonkeyMesh(size, color);
   if (species === 'golems') return makeGolemMesh(size, color);
   if (species === 'lizards') return makeLizardMesh(size, color);
-  if (species === 'panthers') return makeCatMesh(size, color, { eye: 0x9dff5a });
+  if (species === 'panthers') return makePantherMesh(size);
   if (species === 'tigers') return makeCatMesh(size, color, { eye: 0xffe000, fangs: true, belly: 0xf2e8d6 });
   if (species === 'parrots') return makeParrotMesh(size, color);
   if (species === 'miniBoss') return makeApeBossMesh(size, color);
@@ -658,6 +662,7 @@ function makeEnemyMesh(kind, size, color, boss, species) {
   if (species === 'piranha') return makePiranhaMesh(size, color);
   if (species === 'octopus') return makeOctopusMesh(size, color);
   if (species === 'magma') return makeMagmaBossMesh(size, color);
+  if (kind === 'alien' && typeof makeAreaAlien === 'function') return makeAreaAlien(size, color, E.enemies.length);
   const g = new THREE.Group();
   const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.6,
     emissive: color.clone().multiplyScalar(0.25), emissiveIntensity: 0.5 });
@@ -686,166 +691,8 @@ function makeEnemyMesh(kind, size, color, boss, species) {
   return g;
 }
 
-// A proper low-poly monkey (jungle enemy). Built centred so its feet
-// land on the ground when the engine sets position.y = size.
-function makeMonkeyMesh(size, color) {
-  const s = size;
-  const g = new THREE.Group();
-  const fur = new THREE.MeshStandardMaterial({ color, roughness: 0.85,
-    emissive: color.clone().multiplyScalar(0.18), emissiveIntensity: 0.4 });
-  const face = new THREE.MeshStandardMaterial({ color: 0xe0bd93, roughness: 0.8 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x140d05 });
-
-  // Body + belly
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.72 * s, 14, 12), fur);
-  body.scale.set(1, 1.08, 0.95);
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.5 * s, 12, 10), face);
-  belly.scale.set(1, 1.1, 0.6); belly.position.set(0, -0.05 * s, 0.42 * s);
-
-  // Head
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55 * s, 16, 14), fur);
-  head.position.set(0, 1.0 * s, 0.06 * s);
-  const faceP = new THREE.Mesh(new THREE.SphereGeometry(0.42 * s, 14, 12), face);
-  faceP.scale.set(1, 0.95, 0.5); faceP.position.set(0, 0.94 * s, 0.44 * s);
-  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.2 * s, 10, 9), face);
-  muzzle.scale.set(1.1, 0.8, 1); muzzle.position.set(0, 0.8 * s, 0.6 * s);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055 * s, 6, 6), dark);
-  nose.position.set(0, 0.84 * s, 0.72 * s);
-
-  // Ears (outer fur + inner face)
-  const ears = [];
-  [-1, 1].forEach(sx => {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.26 * s, 10, 10), fur);
-    ear.scale.set(1, 1, 0.35); ear.position.set(sx * 0.55 * s, 1.05 * s, 0.02 * s);
-    const inner = new THREE.Mesh(new THREE.SphereGeometry(0.14 * s, 8, 8), face);
-    inner.scale.set(1, 1, 0.3); inner.position.set(sx * 0.55 * s, 1.05 * s, 0.1 * s);
-    ears.push(ear, inner);
-  });
-
-  // Eyes
-  const eyes = [-1, 1].map(sx => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.085 * s, 8, 8), dark);
-    eye.position.set(sx * 0.17 * s, 1.04 * s, 0.48 * s);
-    return eye;
-  });
-
-  // Arms — pivot at the shoulder so they can swing
-  const armGeo = new THREE.CylinderGeometry(0.12 * s, 0.1 * s, 0.8 * s, 7);
-  armGeo.translate(0, -0.4 * s, 0);
-  const handGeo = new THREE.SphereGeometry(0.15 * s, 8, 8);
-  const arms = [-1, 1].map(sx => {
-    const arm = new THREE.Mesh(armGeo, fur);
-    arm.position.set(sx * 0.66 * s, 0.4 * s, 0.05 * s);
-    arm.rotation.z = sx * 0.32;
-    const hand = new THREE.Mesh(handGeo, face);
-    hand.position.set(0, -0.82 * s, 0.05 * s);
-    arm.add(hand);
-    return arm;
-  });
-
-  // Legs + feet
-  const legGeo = new THREE.CylinderGeometry(0.15 * s, 0.13 * s, 0.66 * s, 7);
-  legGeo.translate(0, -0.33 * s, 0);
-  [-1, 1].forEach(sx => {
-    const leg = new THREE.Mesh(legGeo, fur);
-    leg.position.set(sx * 0.28 * s, -0.34 * s, 0.02 * s);
-    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.16 * s, 8, 8), face);
-    foot.scale.set(1, 0.6, 1.35); foot.position.set(0, -0.68 * s, 0.14 * s);
-    leg.add(foot); g.add(leg);
-  });
-
-  // Curled tail
-  const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, -0.15 * s, -0.6 * s),
-    new THREE.Vector3(-0.12 * s, 0.05 * s, -1.0 * s),
-    new THREE.Vector3(0.1 * s, 0.45 * s, -1.05 * s),
-    new THREE.Vector3(0.28 * s, 0.72 * s, -0.78 * s)
-  ]);
-  const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 20, 0.075 * s, 6), fur);
-
-  g.add(body, belly, head, faceP, muzzle, nose, ...ears, ...eyes, ...arms, tail);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.body = body;
-  g.userData.arms = arms;
-  return g;
-}
-
-// Stone golem — big, slow, rocky and mossy.
-function makeGolemMesh(size, color) {
-  const s = size;
-  const g = new THREE.Group();
-  const rock = new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true,
-    emissive: new THREE.Color(color).multiplyScalar(0.12), emissiveIntensity: 0.3 });
-  const moss = new THREE.MeshStandardMaterial({ color: 0x3f6a2e, roughness: 1, flatShading: true });
-  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85 * s, 0), rock);
-  body.scale.set(1, 1.05, 0.9); body.position.y = -0.1 * s;
-  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42 * s, 0), rock);
-  head.position.set(0, 0.78 * s, 0.06 * s);
-  const eyes = [-1, 1].map(sx => {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.09 * s, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0xffb020, emissive: 0xff7000, emissiveIntensity: 1.3 }));
-    e.position.set(sx * 0.18 * s, 0.82 * s, 0.34 * s); return e;
-  });
-  const arms = [-1, 1].map(sx => {
-    const a = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42 * s, 0), rock);
-    a.position.set(sx * 0.98 * s, -0.15 * s, 0); return a;
-  });
-  [-1, 1].forEach(sx => {
-    const l = new THREE.Mesh(new THREE.BoxGeometry(0.42 * s, 0.55 * s, 0.55 * s), rock);
-    l.position.set(sx * 0.4 * s, -0.72 * s, 0); g.add(l);
-  });
-  const m1 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32 * s, 0), moss);
-  m1.scale.y = 0.4; m1.position.set(-0.2 * s, 0.55 * s, -0.15 * s);
-  const m2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24 * s, 0), moss);
-  m2.scale.y = 0.4; m2.position.set(0.5 * s, 0.22 * s, 0.3 * s);
-  g.add(body, head, ...eyes, ...arms, m1, m2);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.body = body;
-  return g;
-}
-
-// Lizard — low, sprawling, long-tailed reptile.
-function makeLizardMesh(size, color) {
-  const s = size;
-  const g = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color, roughness: 0.5,
-    emissive: new THREE.Color(color).multiplyScalar(0.15), emissiveIntensity: 0.4 });
-  const belly = new THREE.MeshStandardMaterial({ color: 0xcfe08a, roughness: 0.6 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.55 * s, 14, 12), skin);
-  body.scale.set(1, 0.7, 1.9); body.position.set(0, -0.6 * s, 0);
-  const bel = new THREE.Mesh(new THREE.SphereGeometry(0.4 * s, 12, 8), belly);
-  bel.scale.set(0.85, 0.4, 1.75); bel.position.set(0, -0.82 * s, 0);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42 * s, 12, 10), skin);
-  head.scale.set(1, 0.8, 1.15); head.position.set(0, -0.5 * s, 1.2 * s);
-  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.26 * s, 0.5 * s, 8), skin);
-  snout.rotation.x = Math.PI / 2; snout.position.set(0, -0.55 * s, 1.7 * s);
-  const eyes = [-1, 1].map(sx => {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.1 * s, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0xffdd33, emissive: 0x553300, emissiveIntensity: 0.8 }));
-    e.position.set(sx * 0.27 * s, -0.3 * s, 1.25 * s); return e;
-  });
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.42 * s, 2.3 * s, 8), skin);
-  tail.rotation.x = -Math.PI / 2; tail.position.set(0, -0.62 * s, -2.0 * s);
-  for (let i = 0; i < 4; i++) {
-    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.1 * s, 0.24 * s, 5), belly);
-    sp.position.set(0, -0.28 * s, (0.7 - i * 0.55) * s); g.add(sp);
-  }
-  const legGeo = new THREE.CylinderGeometry(0.1 * s, 0.08 * s, 0.5 * s, 6);
-  legGeo.translate(0, -0.25 * s, 0);
-  const legs = [[0.58, 0.7], [-0.58, 0.7], [0.62, -0.55], [-0.62, -0.55]].map(([lx, lz]) => {
-    const l = new THREE.Mesh(legGeo, skin);
-    l.position.set(lx * s, -0.6 * s, lz * s); l.rotation.z = lx > 0 ? 0.8 : -0.8; g.add(l);
-    l.userData.ph = ((lx > 0) === (lz > 0)) ? 0 : Math.PI; return l;
-  });
-  g.userData.legs = legs;
-  g.add(body, bel, head, snout, ...eyes, tail);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.body = body;
-  return g;
-}
-
 // Big cat — sleek four-legged body with glowing eyes and a curled tail.
-// Shared by panthers (dark) and tigers (orange + stripes + belly).
+// Used by the tigers (orange + stripes + belly).
 function makeCatMesh(size, color, opts) {
   opts = opts || {};
   const s = size;
@@ -910,85 +757,7 @@ function makeCatMesh(size, color, opts) {
   return g;
 }
 
-// Parrot — colourful bird that flaps and hovers (harmless).
-function makeParrotMesh(size, color) {
-  const s = size;
-  const g = new THREE.Group();
-  const bodyM = new THREE.MeshStandardMaterial({ color, roughness: 0.5,
-    emissive: new THREE.Color(color).multiplyScalar(0.15), emissiveIntensity: 0.5 });
-  const wingM = new THREE.MeshStandardMaterial({ color: 0x2a6cff, roughness: 0.5 });
-  const tailM = new THREE.MeshStandardMaterial({ color: 0xffd21f, roughness: 0.5 });
-  const beakM = new THREE.MeshStandardMaterial({ color: 0xffa020, roughness: 0.4 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5 * s, 14, 12), bodyM);
-  body.scale.set(1, 1.2, 1.2);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36 * s, 12, 10), bodyM);
-  head.position.set(0, 0.62 * s, 0.16 * s);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.16 * s, 0.34 * s, 8), beakM);
-  beak.rotation.x = Math.PI * 0.62; beak.position.set(0, 0.55 * s, 0.52 * s);
-  const eyes = [-1, 1].map(sx => {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.06 * s, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0x111111 }));
-    e.position.set(sx * 0.16 * s, 0.68 * s, 0.36 * s); return e;
-  });
-  // wings pivot at the shoulder so they can flap
-  const wingGeo = new THREE.SphereGeometry(0.4 * s, 8, 6);
-  wingGeo.scale(0.25, 0.6, 1.0); wingGeo.translate(0, 0, -0.2 * s);
-  const wings = [-1, 1].map(sx => {
-    const w = new THREE.Mesh(wingGeo, wingM);
-    w.position.set(sx * 0.42 * s, 0.05 * s, 0); return w;
-  });
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.28 * s, 0.9 * s, 6), tailM);
-  tail.rotation.x = -Math.PI * 0.42; tail.position.set(0, -0.35 * s, -0.55 * s);
-  g.add(body, head, beak, ...eyes, ...wings, tail);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.body = body;
-  g.userData.wings = wings;
-  return g;
-}
-
-// Jungle mini-boss — a hulking gorilla with big arms and an angry face.
-function makeApeBossMesh(size, color) {
-  const s = size;
-  const g = new THREE.Group();
-  const fur = new THREE.MeshStandardMaterial({ color, roughness: 0.85,
-    emissive: new THREE.Color(color).multiplyScalar(0.15), emissiveIntensity: 0.4 });
-  const face = new THREE.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.8 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.85 * s, 16, 14), fur);
-  body.scale.set(1.1, 1.0, 0.9); body.position.y = -0.05 * s;
-  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.55 * s, 12, 10),
-    new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughness: 0.8 }));
-  chest.scale.set(1, 1.1, 0.6); chest.position.set(0, 0.05 * s, 0.55 * s);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.5 * s, 16, 14), fur);
-  head.position.set(0, 0.85 * s, 0.15 * s);
-  const faceP = new THREE.Mesh(new THREE.SphereGeometry(0.34 * s, 12, 10), face);
-  faceP.scale.set(1, 1.05, 0.5); faceP.position.set(0, 0.78 * s, 0.52 * s);
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.6 * s, 0.12 * s, 0.2 * s), fur);
-  brow.position.set(0, 0.98 * s, 0.5 * s);
-  const eyes = [-1, 1].map(sx => {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.08 * s, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0xff3020, emissive: 0xcc1000, emissiveIntensity: 1.3 }));
-    e.position.set(sx * 0.16 * s, 0.86 * s, 0.62 * s); return e;
-  });
-  // huge arms that reach the ground (knuckles)
-  const armGeo = new THREE.CylinderGeometry(0.24 * s, 0.28 * s, 1.3 * s, 8);
-  armGeo.translate(0, -0.65 * s, 0);
-  const arms = [-1, 1].map(sx => {
-    const a = new THREE.Mesh(armGeo, fur);
-    a.position.set(sx * 0.95 * s, 0.35 * s, 0.1 * s); a.rotation.z = sx * 0.18;
-    const fist = new THREE.Mesh(new THREE.SphereGeometry(0.3 * s, 10, 10), fur);
-    fist.position.set(0, -1.3 * s, 0.1 * s); a.add(fist);
-    return a;
-  });
-  [-1, 1].forEach(sx => {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.26 * s, 0.24 * s, 0.6 * s, 8), fur);
-    leg.position.set(sx * 0.4 * s, -0.85 * s, 0.05 * s); g.add(leg);
-  });
-  g.add(body, chest, head, faceP, brow, ...eyes, ...arms);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.body = body;
-  g.userData.arms = arms;
-  return g;
-}
+// (Zorbax's monkeys, golems, lizards, panthers, parrots and King are in wildlife3d.js)
 
 // Woolly mammoth — big furry body, trunk, curved tusks (tundra).
 function makeMammothMesh(size, color) {
@@ -1203,65 +972,7 @@ function makeMagmaBossMesh(size, color) {
 }
 
 function buildPlayer(cfg, scene) {
-  const g = new THREE.Group();
-  const sc = (typeof SKIN_SUITS !== 'undefined' && SKIN_SUITS[save.skin]) || { suit: '#eef2f7', accent: '#2f7ad8', visor: '#12202f' };
-  const suit = new THREE.MeshStandardMaterial({ color: new THREE.Color(sc.suit), roughness: 0.7 });
-  const grey = new THREE.MeshStandardMaterial({ color: 0x9aa4b2, roughness: 0.6, metalness: 0.2 });
-  const dark = new THREE.MeshStandardMaterial({ color: new THREE.Color(sc.visor), roughness: 0.3, metalness: 0.4 });
-  const accentColor = new THREE.Color(sc.accent);
-  const accent = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.5, emissive: accentColor.clone().multiplyScalar(0.15), emissiveIntensity: 0.4 });
-
-  // Torso
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.28, 0.62, 14), suit);
-  torso.position.y = 0.66; torso.castShadow = true;
-  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), suit);
-  shoulders.scale.set(1, 0.5, 0.9); shoulders.position.y = 0.9;
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.06), accent); // control panel
-  chest.position.set(0, 0.72, 0.26);
-  // Backpack
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.22), grey);
-  pack.position.set(0, 0.7, -0.28); pack.castShadow = true;
-  // Helmet
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 14), suit);
-  helmet.position.set(0, 1.12, 0); helmet.castShadow = true;
-  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12, Math.PI * 0.25, Math.PI * 0.5, Math.PI * 0.32, Math.PI * 0.36), dark);
-  visor.position.set(0, 1.12, 0.06);
-  const visorGlow = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshStandardMaterial({ color: 0x7fd0ff, emissive: 0x3aa0e0, emissiveIntensity: 0.6, transparent: true, opacity: 0.5 }));
-  visorGlow.position.set(0.07, 1.16, 0.2);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.03, 8, 20), accent);
-  ring.rotation.x = Math.PI / 2; ring.position.y = 0.92; // neck ring
-  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 5), grey);
-  antenna.position.set(0.18, 1.3, -0.05);
-  const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), new THREE.MeshStandardMaterial({ color: 0xff5050, emissive: 0xcc2020, emissiveIntensity: 1 }));
-  antTip.position.set(0.18, 1.4, -0.05);
-
-  // Arms (pivot at shoulder for a walking swing)
-  const armGeo = new THREE.CylinderGeometry(0.082, 0.075, 0.44, 8);
-  armGeo.translate(0, -0.22, 0);
-  const arms = [-1, 1].map(sx => {
-    const a = new THREE.Mesh(armGeo, suit);
-    a.position.set(sx * 0.3, 0.86, 0); a.rotation.z = sx * 0.08; a.castShadow = true;
-    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), grey);
-    glove.position.set(0, -0.44, 0); a.add(glove);
-    return a;
-  });
-  // Legs + boots (pivot at the hip so they can swing when walking)
-  const legGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.42, 8);
-  legGeo.translate(0, -0.21, 0);
-  const legs = [-1, 1].map(sx => {
-    const leg = new THREE.Mesh(legGeo, suit);
-    leg.position.set(sx * 0.13, 0.46, 0); leg.castShadow = true;
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.24), grey);
-    boot.position.set(0, -0.42, 0.06); leg.add(boot);
-    g.add(leg); return leg;
-  });
-
-  g.add(torso, shoulders, chest, pack, helmet, visor, visorGlow, ring, antenna, antTip, ...arms);
-  g.userData.arms = arms;
-  g.userData.legs = legs;
-  g.userData.antTip = antTip;
-  applySkinAdornments(g, save.skin); // add the chosen skin's animal features
-
+  const g = makeAstronaut(save.skin); // astronaut3d.js
   const spawn = cfg.spawn, off = E.worldOff || 0;
   g.position.set(spawn.tx + off + 0.5, 0, spawn.tz + off + 0.5);
   scene.add(g);
@@ -1305,7 +1016,7 @@ function applySkinAdornments(g, skinId) {
       roundEar(0x20242e, -0.2); roundEar(0x20242e, 0.2);
       break;
     case 'lion': {
-      const mane = mk(new THREE.TorusGeometry(0.31, 0.13, 8, 20), M(0xb5671a), 0, 1.1, 0); mane.rotation.x = Math.PI / 2;
+      const mane = mk(new THREE.TorusGeometry(0.31, 0.13, 8, 20), M(0xb5671a), 0, 1.12, 0.02); mane.rotation.x = -0.2; // around the face
       roundEar(0xe0b25a, -0.18); roundEar(0xe0b25a, 0.18);
       mk(new THREE.SphereGeometry(0.1, 10, 8), M(0xf0d89a), 0, 1.02, F).scale.set(1.2, 0.8, 0.7);
       break;
@@ -1450,6 +1161,9 @@ function onPointerDown(ev) {
   const hit = new THREE.Vector3();
   E.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit);
   if (!hit) return;
+  // Clicking any part of an Area 51 alien counts, even its head
+  const al = E.enemies.find(en => en.mesh.userData.alien && E.raycaster.intersectObject(en.mesh, true).length);
+  if (al) hit.copy(al.mesh.position);
   // In home build mode, a ground click opens the build menu for that tile
   if (E.cfg && E.cfg.home && typeof homeBuildMode !== 'undefined' && homeBuildMode) {
     homeBuildClick(hit); return;
@@ -1577,7 +1291,7 @@ function hitEnemy(i) {
 // Enemies topple over and fade out instead of vanishing
 function startEnemyDeath(en) {
   const m = en.mesh;
-  m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; } });
+  m.traverse(o => { if (o.isMesh) { o.userData.op = o.material.opacity; o.material = o.material.clone(); o.material.transparent = true; } });
   E.dying.push({ mesh: m, t: 0, dur: 0.7, fall: Math.random() < 0.5 ? 1 : -1, boss: en.boss });
 }
 function updateDying(dt) {
@@ -1587,7 +1301,7 @@ function updateDying(dt) {
     const p = Math.min(1, d.t / d.dur);
     d.mesh.rotation.z = d.fall * p * (Math.PI / 2);   // topple
     d.mesh.scale.setScalar(1 - p * 0.35);
-    d.mesh.traverse(o => { if (o.isMesh) o.material.opacity = 1 - p; });
+    d.mesh.traverse(o => { if (o.isMesh) o.material.opacity = (1 - p) * o.userData.op; });
     if (p >= 1) { E.scene.remove(d.mesh); E.dying.splice(i, 1); }
   }
 }
@@ -1697,6 +1411,7 @@ function animate() {
     if (E.hurtCd > 0) E.hurtCd -= dt;
   }
   updateCamera(dt);
+  if (typeof updateReal === 'function') updateReal();
   E.renderer.render(E.scene, E.camera);
 }
 
@@ -1728,30 +1443,13 @@ function updatePlayer(dt) {
     if (!isSolid(p.x, nz + Math.sign(mz) * rad)) p.z = nz;
     E.faceAngle = Math.atan2(mx, mz);
   }
-  // ── Astronaut animation: walk cycle when moving, idle bob otherwise ──
+  // Walking, running, breathing and swinging (astronaut3d.js)
   const ud = E.player.userData;
-  const moving = !!(mx || mz);
-  if (moving) {
-    E.walkPhase = (E.walkPhase || 0) + dt * speed * 2.4;
-    const sw = Math.sin(E.walkPhase) * 0.55;
-    if (ud.arms) { ud.arms[0].rotation.x = sw; ud.arms[1].rotation.x = -sw; }
-    if (ud.legs) { ud.legs[0].rotation.x = -sw * 0.85; ud.legs[1].rotation.x = sw * 0.85; }
-    E.player.position.y = Math.abs(Math.sin(E.walkPhase)) * 0.07;
-    E.player.rotation.z = Math.sin(E.walkPhase) * 0.03; // subtle body sway
-  } else {
-    if (ud.arms) { ud.arms[0].rotation.x *= 0.8; ud.arms[1].rotation.x *= 0.8; }
-    if (ud.legs) { ud.legs[0].rotation.x *= 0.8; ud.legs[1].rotation.x *= 0.8; }
-    E.player.position.y = Math.sin(E.time * 2) * 0.02; // gentle idle breathing
-    E.player.rotation.z *= 0.8;
-  }
-  // Punch when attacking/gathering (overrides the walk pose briefly)
-  if (E.punch > 0) {
-    E.punch -= dt;
-    if (ud.arms) { ud.arms[1].rotation.x = -1.5; ud.arms[0].rotation.x = 0.3; }
-  }
+  p.y = 0;
+  updateAstronaut(dt);
+  if (E.punch > 0) E.punch -= dt;
   // Antenna blink
   if (ud.antTip) ud.antTip.material.emissiveIntensity = 0.6 + Math.abs(Math.sin(E.time * 4)) * 0.9;
-  E.player.rotation.y = E.faceAngle;
 
   // damage floor tiles
   if (E.cfg.damage.includes(tileAt(p.x, p.z))) hurtPlayer(0.4);
@@ -1790,6 +1488,7 @@ function updateEnemies(dt) {
           if (typeof SFX !== 'undefined' && SFX.boss) SFX.boss();
         }
         m.rotation.y = Math.atan2(en.dir.x, en.dir.z);
+        if (m.userData.alien) m.userData.alien(en, dt, d, false); // breathing in its sleep
         return; // skip attacks and contact damage while dormant
       }
       updateBoss(en, dt, d, p, playerSafe);
@@ -1841,6 +1540,7 @@ function updateEnemies(dt) {
     const FLOAT = { parrots: 1.3, squid: 0.75, piranha: 0.6, octopus: 0.25 };
     if (FLOAT[en.species] !== undefined) m.position.y += FLOAT[en.species] + Math.sin(E.time * 3 + en.wander) * 0.2;
     if (en.flash) { en.flash -= dt; if (en.flash <= 0) m.userData.body.material.emissiveIntensity = 0.5; }
+    if (m.userData.alien) m.userData.alien(en, dt, d, hostile); // Area 51 aliens and Zorbax wildlife move themselves
     if (hostile && d < en.size + 0.5) hurtPlayer(en.dmg * dt * 3 + (E.hurtCd > 0 ? 0 : en.dmg * 0.2));
   });
 }

@@ -77,7 +77,7 @@ function buildVillage(data, cfg, scene) {
   const off = E.worldOff || 0;
   merchants.forEach(m => {
     const wx = m.x / T + off, wz = m.y / T + off;
-    const npc = makeMerchantMesh(m.color || '#caa');
+    const npc = VILLAGERS[m.id] ? makeVillager(m.id) : makeMerchantMesh(m.color || '#caa');
     npc.position.set(wx, platY, wz);
     scene.add(npc);
     E.merchants.push({ data: m, mesh: npc, x: wx, z: wz, marker: npc.userData.marker, bob: Math.random() * 6 });
@@ -193,9 +193,10 @@ function updateVillage(dt) {
     mn.bob += dt;
     if (mn.marker) {
       mn.marker.rotation.y += dt * 2;
-      mn.marker.position.y = 1.55 + Math.sin(mn.bob * 2) * 0.12;
+      mn.marker.position.y = (mn.mesh.userData.markerY || 1.55) + Math.sin(mn.bob * 2) * 0.12;
     }
-    mn.mesh.rotation.y = Math.sin(mn.bob * 0.6) * 0.3; // gentle idle sway
+    if (mn.mesh.userData.villager) mn.mesh.userData.villager(dt, E.player.position);
+    else mn.mesh.rotation.y = Math.sin(mn.bob * 0.6) * 0.3; // gentle idle sway
   });
 }
 
@@ -236,6 +237,7 @@ function renderP2ShopItems(merchant) {
       if (item.id === 'wizard_skin_buy') owned = (save.unlockedSkins || []).includes('wizard');
       else owned = save.items.includes(map[item.id]);
     }
+    if (item.id === 'map_reveal' && E.planetNo === 2) owned = hasElderMap();
     const el = document.createElement('div');
     el.className = 'shop-item' + (!canAfford ? ' shop-disabled' : '') + (owned ? ' shop-owned' : '');
     const icons = { rock: '🪨', plant: '🌿', crystal: '💎', banana: '🍌', fuel: '⚡', coins: '🪙' };
@@ -280,7 +282,9 @@ function executeP2ShopEffect(effectId) {
     case 'fuel_x6': save.resources.fuel += 6; updateHUD(); checkExitReady(); break;
     case 'magnet_pip': if (!save.items.includes('magnet')) { save.items.push('magnet'); updateHUD(); persist(); } break;
     case 'rocket_boost': if (!save.items.includes('rocket_upgrade')) { save.items.push('rocket_upgrade'); updateHUD(); persist(); } break;
-    case 'map_reveal': showToast('🗺️ Map', 'The jungle layout is clear in your mind now.'); break;
+    case 'map_reveal':
+      if (E.planetNo === 2) { zq().map = true; persist(); updateMapButton(); showToast('🗺️ The Elder\'s Map', 'It\'s yours to keep! Press M or tap Map to open it.'); break; }
+      showToast('🗺️ Map', 'The jungle layout is clear in your mind now.'); break;
     case 'elder_boots': if (!save.items.includes('boots')) { save.items.push('boots'); updateHUD(); persist(); } break;
     case 'lore_scroll': showMsg('📜 Ancient Lore', 'The Jungle King slumbers deep in the eastern ruins.\n\nDefeat the beasts and gather fuel to earn passage onward!'); break;
     case 'wizard_skin_buy':

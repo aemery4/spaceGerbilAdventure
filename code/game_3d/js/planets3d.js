@@ -12,16 +12,19 @@ const PLANETS_3D = {
     name: 'Earth — Area 51', emoji: '🌍', tile: 40, cols: 32, rows: 22,
     build: (T, C, R) => buildP1Data(T, C, R),
     enemyKeys: ['aliens'],
-    solid: [1, 3], slow: [], damage: [],
+    solid: [1], slow: [], damage: [], // tile 3 is open desert sand, so it doesn't block
     fuelTarget: 10,
     spawn: { tx: 3, tz: 3 },
-    sky: 0x0a1020, fog: [0x0a1020, 14, 40],
-    ground: 0x2e402e, grid: 0x3d5a3d,
-    wall: { color: 0x5a5a66, h: 2.2 },
+    sky: 0x0a1020, fog: [0x0a1020, 20, 56],
+    ground: 0x4c5a40, grid: 0x3d5a3d,
+    wall: { color: 0x82838c, h: 2.2 },
     // decoration tiles → mesh spec
     deco: { 2: { kind: 'rock', color: 0x777782, h: 0.8 } },
     ambient: 0x556070, sun: 0xfff2d0, sunPos: [8, 16, 6],
-    enemyKind: 'alien'
+    enemyKind: 'alien',
+    // Realistic look (real3d.js): moonlit desert base with floodlights
+    real: { exposure: 1.0, skyLight: 0x8ea6d8, groundLight: 0x3a342c, hemi: 0.2, moon: 0xb4c8ff, moonPower: 0.62, moonPos: [12, 18, 8],
+            flood: 0xffedcf, floodPower: 1.15, dirt: 0x6a5b44, wallStain: 0x4d4a48, pebble: 0x77706a, grass: 0x7d8450 }
   },
   2: {
     name: 'Jungle — Zorbax', emoji: '🌴', tile: 26, cols: 48, rows: 28,
@@ -30,7 +33,7 @@ const PLANETS_3D = {
     solid: [1, 3], slow: [2, 6], damage: [8],
     fuelTarget: 15,
     spawn: { tx: 2, tz: 2 },
-    sky: 0x06170a, fog: [0x06170a, 16, 46],
+    sky: 0x0a1d11, fog: [0x0a1d11, 14, 46],
     ground: 0x1f3d1c, grid: 0x2f5a29,
     wall: { color: 0x2b3a22, h: 2.4 },
     deco: {
@@ -49,7 +52,10 @@ const PLANETS_3D = {
     big: true, wildFill: [[3, 0.08], [2, 0.07], [4, 0.025], [6, 0.03]],
     // The Jungle King waits inside a temple deep in the jungle. You can't
     // leave until you defeat him (he yanks your rocket back down).
-    temple: true, bossRequired: true
+    temple: true, bossRequired: true,
+    // Realistic look (real3d.js + jungle3d.js): dim light through the leaves
+    real: { jungle: true, exposure: 1.1, skyLight: 0xa6d8b0, groundLight: 0x1c2414, hemi: 0.42, moon: 0xe6ffc8, moonPower: 1.0, moonPos: [9, 17, 6],
+            dirt: 0x33281a, wallStain: 0x2c4a22, grass: 0x5f9a44 }
   },
   3: {
     name: 'Tundra Frigia', emoji: '❄️', tile: 26, cols: 48, rows: 28,
